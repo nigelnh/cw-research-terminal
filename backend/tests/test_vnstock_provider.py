@@ -1214,6 +1214,56 @@ async def test_preopen_overview_is_reference_only_and_does_not_rank_zero_volume_
         assert item["partial_reasons"][0] == "PRE_OPEN_REFERENCE_ONLY"
 
 
+@pytest.mark.asyncio
+async def test_overnight_overview_shows_the_completed_session_not_a_reference_only_card(monkeypatch):
+    """03:30 on a trading day, the real calendar, no phase stub.
+
+    The screen still holds yesterday's completed session until the 08:00 rollover. With
+    PRE_OPEN starting at midnight the overview built that session as reference-only: the
+    index cards had a REF and nothing else, every night (seen 2026-12-03 03:35 ICT).
+    """
+    overnight = datetime(2026, 9, 9, 3, 30, tzinfo=VN_TZ)  # Wed; 09-08 traded
+    monkeypatch.setattr("app.market_data.trading_calendar._vn_now", lambda: overnight)
+    monkeypatch.setattr(
+        "app.market_data.providers.vnstock_provider.market_session.get_vn_now",
+        lambda: overnight,
+    )
+
+    def history(symbol, source, start, end, interval):
+        if interval == "1D":
+            return [
+                {"time": "2026-09-07 15:00:00", "close": 1000, "volume": 1},
+                {"time": "2026-09-08 15:00:00", "close": 1010, "volume": 2},
+            ]
+        return [{"time": "2026-09-08 10:00:00", "close": 1010, "volume": 2}]
+
+    def board(symbols):
+        return [
+            {**board_row(symbol=symbol), "volume_accumulated": index * 100}
+            for index, symbol in enumerate(symbols, start=1)
+        ]
+
+    p = provider(
+        board_fetcher=board,
+        history_fetcher=history,
+        listing_fetcher=lambda: [
+            {"symbol": "HPG", "exchange": "HSX", "type": "STOCK"},
+            {"symbol": "MBB", "exchange": "HSX", "type": "STOCK"},
+        ],
+        group_fetcher=lambda _: ["HPG", "MBB"],
+    )
+
+    result = await p.get_market_overview([])
+
+    assert result["display_session"] == "2026-09-08"
+    assert [row["symbol"] for row in result["top_stock_volume"]] == ["MBB", "HPG"]
+    for item in result["indices"]:
+        assert "PRE_OPEN_REFERENCE_ONLY" not in item["partial_reasons"]
+        assert item["value"] == 1010
+        assert item["reference"] == 1000
+        assert item["sparkline"]
+
+
 def test_adapter_disables_vendor_agent_file_injection():
     assert os.environ["VNSTOCK_DISABLE_AGENT_SETUP"] == "1"
     assert os.environ["VNSTOCK_DISABLE_GLOBAL_AGENT"] == "1"

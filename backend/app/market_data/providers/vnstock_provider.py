@@ -50,6 +50,7 @@ from app.market_data.providers.ssi_realtime import (
     subscription_message,
 )
 from app.market_data.trading_calendar import (
+    DISPLAY_ROLLOVER,
     VN_TZ,
     intraday_bar_is_complete,
     is_trading_day,
@@ -63,7 +64,7 @@ logger = logging.getLogger(__name__)
 # rollover, when the new session's references appear, until half an hour after the 15:00
 # close, so the closing auction and put-through prints are on the board for the FINAL
 # snapshot. Outside that window it is read every VNSTOCK_QUOTE_IDLE_POLL_SECONDS.
-_BOARD_WATCH_START = clock_time(8, 0)
+_BOARD_WATCH_START = DISPLAY_ROLLOVER
 _BOARD_WATCH_END = clock_time(15, 30)
 # An idle wait is minutes long, so the poll loop wakes this often to notice the window
 # opening instead of sleeping through 08:00.
