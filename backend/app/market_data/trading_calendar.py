@@ -56,6 +56,10 @@ ATO_END = time(9, 15, 0)
 ATC_START = time(14, 30, 0)
 ATC_END = time(14, 45, 0)
 
+# The app's DATA boundary on a trading day: the displayed session moves to today here, an
+# hour before the open. Before it, the board still shows the previous completed session.
+DISPLAY_ROLLOVER = time(8, 0, 0)
+
 
 class MarketSessionStatus(str, Enum):
     MORNING_SESSION = "MORNING_SESSION"        # 09:00 - 11:30
@@ -288,11 +292,19 @@ def market_phase(dt: Optional[datetime] = None) -> MarketPhase:
 
     Provider ``MarketStatus`` remains a separately reported observation: undocumented
     vendor status codes are never translated into these values.
+
+    PRE_OPEN starts at the 08:00 display rollover, not at midnight. The phase describes
+    the displayed session, and before 08:00 that is still the previous completed one.
+    PRE_OPEN from 00:00 paired yesterday's session with a pre-open phase. The overview
+    then built yesterday's index cards as reference-only, with no price, VOL or VAL, and
+    the leaderboards read "No ranked volume yet", every trading-day night until 08:00.
     """
     cur = _as_vn(dt)
     if not is_trading_day(cur.date()):
         return MarketPhase.CLOSED
     t = cur.time()
+    if t < DISPLAY_ROLLOVER:
+        return MarketPhase.CLOSED
     if t < MORNING_START:
         return MarketPhase.PRE_OPEN
     if t < ATO_END:
@@ -394,7 +406,7 @@ def seconds_until_display_rollover(now: Optional[datetime] = None) -> float:
     d = cur.date()
     for _ in range(40):
         if is_trading_day(d):
-            boundary = datetime.combine(d, time(8), tzinfo=VN_TZ)
+            boundary = datetime.combine(d, DISPLAY_ROLLOVER, tzinfo=VN_TZ)
             if boundary > cur:
                 return (boundary - cur).total_seconds()
         d = d + timedelta(days=1)
@@ -404,7 +416,7 @@ def seconds_until_display_rollover(now: Optional[datetime] = None) -> float:
 def reference_session_date(now: Optional[datetime] = None) -> date:
     """The displayed session, independent of the matching phase and host timezone."""
     cur = _as_vn(now)
-    if is_trading_day(cur.date()) and cur.time() >= time(8):
+    if is_trading_day(cur.date()) and cur.time() >= DISPLAY_ROLLOVER:
         return cur.date()
     return latest_completed_trading_session(cur)
 

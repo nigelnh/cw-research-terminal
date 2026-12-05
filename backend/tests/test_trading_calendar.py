@@ -77,6 +77,39 @@ def test_latest_completed_session_across_holiday():
     assert cal.latest_completed_trading_session(_vn(2026, 9, 1, 12, 0)) == date(2026, 8, 28)
 
 
+@pytest.mark.parametrize(
+    "dt,expected",
+    [
+        (_vn(2026, 12, 3, 0, 0), cal.MarketPhase.CLOSED),     # midnight: yesterday on screen
+        (_vn(2026, 12, 3, 3, 30), cal.MarketPhase.CLOSED),    # when the blank cards were seen
+        (_vn(2026, 12, 3, 7, 59), cal.MarketPhase.CLOSED),
+        (_vn(2026, 12, 3, 8, 0), cal.MarketPhase.PRE_OPEN),   # display rollover
+        (_vn(2026, 12, 3, 8, 59), cal.MarketPhase.PRE_OPEN),
+        (_vn(2026, 12, 3, 9, 0), cal.MarketPhase.ATO),
+        (_vn(2026, 9, 3, 7, 0), cal.MarketPhase.CLOSED),      # first session after National Day
+    ],
+)
+def test_pre_open_starts_at_the_display_rollover(dt, expected):
+    assert cal.market_phase(dt) == expected
+
+
+@pytest.mark.parametrize("day", [date(2026, 12, 3), date(2026, 9, 3), date(2026, 11, 25)])
+def test_phase_and_displayed_session_never_disagree(day):
+    """Every minute of a trading day: a pre-open phase belongs to today's session only.
+
+    PRE_OPEN from midnight paired it with the previous session for eight hours a night,
+    and the overview built that session's index cards with no price. The days cover an
+    ordinary Thursday, the first session after National Day, and the day after the
+    Vietnam Culture Day closure.
+    """
+    for minute in range(24 * 60):
+        now = _vn(day.year, day.month, day.day, minute // 60, minute % 60)
+        if cal.market_phase(now) == cal.MarketPhase.PRE_OPEN:
+            assert cal.reference_session_date(now) == day, now
+        if cal.reference_session_date(now) == day and now.hour < 9:
+            assert cal.market_phase(now) == cal.MarketPhase.PRE_OPEN, now
+
+
 def test_next_trading_session_open_skips_holiday_cluster():
     got = cal.next_trading_session_open(_vn(2026, 8, 28, 16, 0))
     assert got == _vn(2026, 9, 3, 9, 0)  # first session after the National Day block

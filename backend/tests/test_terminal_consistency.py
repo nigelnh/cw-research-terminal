@@ -14,14 +14,16 @@ from app.quant.quant_engine import LiveQuantEngine
 from app.quant.quant_schemas import WarrantAnalytics
 
 @pytest.mark.parametrize("instant,display,completed,phase", [
-    ("2026-09-08T07:59:59", "2026-09-07", "2026-09-07", "PRE_OPEN"),
+    # Before the 08:00 rollover the screen still holds the completed 09-07 session, so the
+    # phase is CLOSED, as it was at 23:59. PRE_OPEN here blanked that session's index cards.
+    ("2026-09-08T07:59:59", "2026-09-07", "2026-09-07", "CLOSED"),
     ("2026-09-08T08:00:00", "2026-09-08", "2026-09-07", "PRE_OPEN"),
     ("2026-09-08T09:01:00", "2026-09-08", "2026-09-07", "ATO"),
     ("2026-09-08T10:00:00", "2026-09-08", "2026-09-07", "CONTINUOUS_AM"),
     ("2026-09-08T12:00:00", "2026-09-08", "2026-09-07", "LUNCH_BREAK"),
     ("2026-09-08T14:31:00", "2026-09-08", "2026-09-07", "ATC"),
     ("2026-09-08T15:01:00", "2026-09-08", "2026-09-08", "CLOSED"),
-    ("2026-09-09T00:01:00", "2026-09-08", "2026-09-08", "PRE_OPEN"),
+    ("2026-09-09T00:01:00", "2026-09-08", "2026-09-08", "CLOSED"),
     ("2026-09-12T10:00:00", "2026-09-11", "2026-09-11", "CLOSED"),
     ("2026-09-02T10:00:00", "2026-08-28", "2026-08-28", "CLOSED"),
 ])
